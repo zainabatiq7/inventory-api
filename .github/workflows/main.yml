@@ -1,0 +1,21 @@
+name: Docker Build & Test
+on:
+  push:
+    branches: [ main ]
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci || npm install
+      - run: npm test
+      - run: docker build -t inventory-api:ci .
+      - run: |
+          docker run -d --name api -p 3000:3000 inventory-api:ci
+          sleep 2
+          curl -sf http://localhost:3000/health
+          curl -sf -X POST http://localhost:3000/stock -H "Content-Type: application/json" -d '{"quantity":50,"sold":12}' | grep -q '"remainingStock":38'
+          docker rm -f api
